@@ -17,14 +17,14 @@ import { useAuth } from '../context/AuthContext';
  * Allows users to view and edit their profile information
  * 
  * Features:
- * - Profile photo upload/change
+ * - Profile photo display (non-functional)
  * - Edit personal information
  * - View role and organization details
- * - Change password functionality
+ * - Change password button (non-functional)
  * - Profile customization options
  */
 const ProfileScreen: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfile } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [profileData, setProfileData] = useState({
     fullName: user?.fullName || '',
@@ -34,21 +34,73 @@ const ProfileScreen: React.FC = () => {
   });
 
   /**
-   * Handles change password action
-   */
-  const handleChangePassword = () => {
-  };
-
-  /**
    * Handles edit profile action
    */
-  const handleEditProfile = () => {
+  const handleEditProfile = async () => {
+    if (isEditing) {
+      // Validate required fields
+      if (!profileData.fullName.trim()) {
+        Alert.alert('Error', 'Full name is required');
+        return;
+      }
+      
+      if (!profileData.email.trim()) {
+        Alert.alert('Error', 'Email is required');
+        return;
+      }
+      
+      // Basic email validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(profileData.email)) {
+        Alert.alert('Error', 'Please enter a valid email address');
+        return;
+      }
+      
+      // Save changes
+      const success = await updateProfile({
+        fullName: profileData.fullName.trim(),
+        email: profileData.email.trim(),
+        phone: profileData.phone.trim(),
+      });
+      
+      if (success) {
+        Alert.alert('Success', 'Profile updated successfully');
+        setIsEditing(false);
+      } else {
+        Alert.alert('Error', 'Failed to update profile');
+      }
+    } else {
+      // Start editing
+      setIsEditing(true);
+    }
   };
 
   /**
-   * Handles change profile photo action
+   * Handles canceling profile edit
+   */
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    // Reset profile data to original values
+    setProfileData({
+      fullName: user?.fullName || '',
+      email: user?.email || '',
+      phone: user?.phone || '',
+      organization: user?.organization || '',
+    });
+  };
+
+  /**
+   * Non-functional change password handler
+   */
+  const handleChangePassword = () => {
+    Alert.alert('Feature Not Available', 'Change password functionality is not implemented in this version.');
+  };
+
+  /**
+   * Non-functional change photo handler
    */
   const handleChangePhoto = () => {
+    // No action - just for visual feedback
   };
 
   /**
@@ -78,7 +130,7 @@ const ProfileScreen: React.FC = () => {
             <TouchableOpacity onPress={handleChangePhoto}>
               <View style={styles.photoContainer}>
                 <Image
-                  source={{ uri: 'https://via.placeholder.com/120x120/1e3a8a/ffffff?text=U' }}
+                  source={{ uri: user?.profileImage || 'https://via.placeholder.com/120x120/1e3a8a/ffffff?text=U' }}
                   style={styles.profilePhoto}
                 />
                 <View style={styles.photoOverlay}>
@@ -93,10 +145,10 @@ const ProfileScreen: React.FC = () => {
             <View style={styles.infoHeader}>
               <Text style={styles.infoTitle}>Personal Information</Text>
               <TouchableOpacity
-                style={styles.editButton}
-                onPress={handleEditProfile}
+                style={[styles.editButton, isEditing && styles.cancelEditButton]}
+                onPress={isEditing ? handleCancelEdit : handleEditProfile}
               >
-                <Text style={styles.editButtonText}>
+                <Text style={[styles.editButtonText, isEditing && styles.cancelEditButtonText]}>
                   {isEditing ? 'Cancel' : 'Edit'}
                 </Text>
               </TouchableOpacity>
@@ -194,9 +246,9 @@ const ProfileScreen: React.FC = () => {
           <View style={styles.actionsSection}>
             <Text style={styles.sectionTitle}>Account Actions</Text>
             
-            <TouchableOpacity style={styles.actionButton} onPress={handleChangePassword}>
+            <View style={styles.actionButton}>
               <Text style={styles.actionButtonText}>Change Password</Text>
-            </TouchableOpacity>
+            </View>
             
             <TouchableOpacity 
               style={[styles.actionButton, styles.dangerButton]} 
@@ -332,6 +384,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   
   // Edit button text
@@ -339,6 +399,8 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 14,
     fontWeight: '600',
+    lineHeight: 20,
+    textAlignVertical: 'center',
   },
   
   // Information container
@@ -435,6 +497,14 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   
   // Save button text
@@ -442,6 +512,8 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 16,
     fontWeight: '600',
+    lineHeight: 20,
+    textAlignVertical: 'center',
   },
   
   // Actions section
@@ -471,17 +543,28 @@ const styles = StyleSheet.create({
   // Action button
   actionButton: {
     backgroundColor: '#f3f4f6',
-    padding: 16,
+    padding: 22,
     borderRadius: 8,
     marginBottom: 12,
     alignItems: 'center',
+    minHeight: 56,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   
   // Action button text
   actionButtonText: {
     fontSize: 16,
-    fontWeight: '500',
+    fontWeight: '600',
     color: '#374151',
+    lineHeight: 20,
+    textAlignVertical: 'center',
   },
   
   // Danger button
@@ -523,6 +606,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6b7280',
     lineHeight: 20,
+  },
+
+  // Cancel edit button
+  cancelEditButton: {
+    backgroundColor: '#6b7280',
+  },
+
+  // Cancel edit button text
+  cancelEditButtonText: {
+    color: 'white',
   },
 });
 

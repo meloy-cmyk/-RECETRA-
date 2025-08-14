@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { User, findUserByCredentials } from '../data/mockData';
+import { User, findUserByCredentials, mockUsers } from '../data/mockData';
 
 /**
  * Authentication context type definition
@@ -11,6 +11,8 @@ interface AuthContextType {
   isLoading: boolean;                    // Loading state during auth checks
   login: (username: string, password: string) => Promise<boolean>;  // Login method
   logout: () => Promise<void>;          // Logout method
+  changePassword: (currentPassword: string, newPassword: string) => Promise<boolean>;  // Change password method
+  updateProfile: (profileData: Partial<User>) => Promise<boolean>;  // Update profile method
 }
 
 // Create the authentication context
@@ -97,6 +99,74 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   /**
+   * Changes the user's password
+   * @param currentPassword - User's current password
+   * @param newPassword - User's new password
+   * @returns Promise<boolean> - True if password changed successfully, false otherwise
+   */
+  const changePassword = async (currentPassword: string, newPassword: string): Promise<boolean> => {
+    try {
+      if (!user) {
+        return false;
+      }
+
+      // Verify current password
+      if (user.password !== currentPassword) {
+        return false;
+      }
+
+      // Update password in mockUsers array
+      const userIndex = mockUsers.findIndex(u => u.id === user.id);
+      if (userIndex !== -1) {
+        mockUsers[userIndex].password = newPassword;
+        
+        // Update user state
+        const updatedUser = { ...user, password: newPassword };
+        setUser(updatedUser);
+        
+        // Save to AsyncStorage
+        await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Change password error:', error);
+      return false;
+    }
+  };
+
+  /**
+   * Updates the user's profile information
+   * @param profileData - Partial user data to update
+   * @returns Promise<boolean> - True if profile updated successfully, false otherwise
+   */
+  const updateProfile = async (profileData: Partial<User>): Promise<boolean> => {
+    try {
+      if (!user) {
+        return false;
+      }
+
+      // Update user in mockUsers array
+      const userIndex = mockUsers.findIndex(u => u.id === user.id);
+      if (userIndex !== -1) {
+        const updatedUser = { ...user, ...profileData };
+        mockUsers[userIndex] = updatedUser;
+        
+        // Update user state
+        setUser(updatedUser);
+        
+        // Save to AsyncStorage
+        await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Update profile error:', error);
+      return false;
+    }
+  };
+
+  /**
    * Logs out the current user
    * Clears user state and removes from AsyncStorage
    */
@@ -115,6 +185,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isLoading,
     login,
     logout,
+    changePassword,
+    updateProfile,
   };
 
   return (

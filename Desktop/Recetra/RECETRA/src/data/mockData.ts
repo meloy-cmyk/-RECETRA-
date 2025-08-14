@@ -18,6 +18,7 @@ export interface User {
   role: 'Admin' | 'Encoder' | 'Viewer';  // User's role in the system
   organization: string;          // Organization the user belongs to
   isActive: boolean;             // Whether the user account is active
+  profileImage?: string;         // User's profile image URI (optional)
 }
 
 /**
@@ -105,8 +106,9 @@ export const mockUsers: User[] = [
     organization: 'NU Dasma Admin',
     email: 'admin@nudasma.edu.ph',
     fullName: 'System Administrator',
+    phone: '+63 912 345 6789',
     isActive: true,
-    createdAt: '2024-01-01T00:00:00Z'
+    profileImage: undefined
   },
   {
     id: '2',
@@ -116,8 +118,9 @@ export const mockUsers: User[] = [
     organization: 'Computer Science Society',
     email: 'encoder@nudasma.edu.ph',
     fullName: 'John Encoder',
+    phone: '+63 912 345 6790',
     isActive: true,
-    createdAt: '2024-01-01T00:00:00Z'
+    profileImage: undefined
   },
   {
     id: '3',
@@ -127,8 +130,9 @@ export const mockUsers: User[] = [
     organization: 'Student Council',
     email: 'viewer@nudasma.edu.ph',
     fullName: 'Jane Viewer',
+    phone: '+63 912 345 6791',
     isActive: true,
-    createdAt: '2024-01-01T00:00:00Z'
+    profileImage: undefined
   }
 ];
 

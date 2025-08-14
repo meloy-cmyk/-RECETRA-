@@ -1,16 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
+  Modal,
+  Dimensions,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Layout from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { mockReceipts, getReceiptsByUser } from '../data/mockData';
+
+const { width } = Dimensions.get('window');
 
 /**
  * Encoder Dashboard Component
@@ -27,6 +30,8 @@ const EncoderDashboard: React.FC = () => {
   const { user } = useAuth();
   const navigation = useNavigation();
   const userReceipts = user ? getReceiptsByUser(user.fullName) : [];
+  const [selectedReceipt, setSelectedReceipt] = useState<any>(null);
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
 
   /**
    * StatCard Component
@@ -45,6 +50,90 @@ const EncoderDashboard: React.FC = () => {
       <Text style={styles.statValue}>{value}</Text>
       {subtitle && <Text style={styles.statSubtitle}>{subtitle}</Text>}
     </View>
+  );
+
+  /**
+   * Custom Receipt Detail Modal
+   */
+  const ReceiptDetailModal: React.FC = () => (
+    <Modal
+      visible={showReceiptModal}
+      transparent={true}
+      animationType="fade"
+      onRequestClose={() => setShowReceiptModal(false)}
+    >
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalContent}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Receipt Details</Text>
+            <TouchableOpacity 
+              style={styles.closeButton}
+              onPress={() => setShowReceiptModal(false)}
+            >
+              <Text style={styles.closeButtonText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+          
+          {selectedReceipt && (
+            <ScrollView style={styles.modalBody}>
+              <View style={styles.receiptCard}>
+                <View style={styles.receiptHeader}>
+                  <Text style={styles.receiptNumber}>{selectedReceipt.receiptNumber}</Text>
+                  <View style={[
+                    styles.statusBadgeLarge, 
+                    { backgroundColor: selectedReceipt.paymentStatus === 'completed' ? '#10b981' : 
+                      selectedReceipt.paymentStatus === 'pending' ? '#f59e0b' : '#ef4444' }
+                  ]}>
+                    <Text style={styles.statusTextLarge}>{selectedReceipt.paymentStatus}</Text>
+                  </View>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Payer</Text>
+                  <Text style={styles.detailValue}>{selectedReceipt.payer}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Amount</Text>
+                  <Text style={styles.detailValueAmount}>₱{selectedReceipt.amount.toLocaleString()}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Purpose</Text>
+                  <Text style={styles.detailValue}>{selectedReceipt.purpose}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Issued By</Text>
+                  <Text style={styles.detailValue}>{selectedReceipt.issuedBy}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Date</Text>
+                  <Text style={styles.detailValue}>
+                    {new Date(selectedReceipt.issuedAt).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                  </Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Time</Text>
+                  <Text style={styles.detailValue}>
+                    {new Date(selectedReceipt.issuedAt).toLocaleTimeString('en-US', {
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </Text>
+                </View>
+              </View>
+            </ScrollView>
+          )}
+        </View>
+      </View>
+    </Modal>
   );
 
   /**
@@ -70,6 +159,11 @@ const EncoderDashboard: React.FC = () => {
   };
 
   const stats = calculateStats();
+
+  const handleReceiptPress = (receipt: any) => {
+    setSelectedReceipt(receipt);
+    setShowReceiptModal(true);
+  };
 
   return (
     <Layout title="Encoder Dashboard">
@@ -109,9 +203,7 @@ const EncoderDashboard: React.FC = () => {
               <TouchableOpacity 
                 key={receipt.id} 
                 style={styles.listItem}
-                onPress={() => {
-                  alert(`Receipt: ${receipt.receiptNumber}\nPayer: ${receipt.payer}\nAmount: ₱${receipt.amount}\nPurpose: ${receipt.purpose}`);
-                }}
+                onPress={() => handleReceiptPress(receipt)}
               >
                 <View style={styles.listItemContent}>
                   <Text style={styles.listItemTitle}>{receipt.receiptNumber}</Text>
@@ -162,6 +254,8 @@ const EncoderDashboard: React.FC = () => {
           </View>
         </View>
       </ScrollView>
+      
+      <ReceiptDetailModal />
     </Layout>
   );
 };
@@ -361,6 +455,127 @@ const styles = StyleSheet.create({
   tipText: {
     fontSize: 12,
     color: '#6b7280',
+  },
+
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  modalContent: {
+    backgroundColor: 'white',
+    borderRadius: 20,
+    width: width * 0.9,
+    maxHeight: '80%',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 10,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1e293b',
+  },
+
+  closeButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  closeButtonText: {
+    fontSize: 16,
+    color: '#64748b',
+    fontWeight: 'bold',
+  },
+
+  modalBody: {
+    padding: 20,
+  },
+
+  receiptCard: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 16,
+  },
+
+  receiptHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+
+  receiptNumber: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1e293b',
+  },
+
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+
+  detailLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#475569',
+    flex: 1,
+  },
+
+  detailValue: {
+    fontSize: 14,
+    color: '#1e293b',
+    flex: 2,
+    textAlign: 'right',
+    fontWeight: '500',
+  },
+
+  detailValueAmount: {
+    fontSize: 16,
+    color: '#059669',
+    flex: 2,
+    textAlign: 'right',
+    fontWeight: 'bold',
+  },
+
+  statusBadgeLarge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+
+  statusTextLarge: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'white',
+    textTransform: 'uppercase',
   },
 });
 

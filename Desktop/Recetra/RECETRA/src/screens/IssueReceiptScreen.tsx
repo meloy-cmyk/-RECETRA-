@@ -6,11 +6,15 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  Modal,
+  Dimensions,
   Alert,
 } from 'react-native';
 import Layout from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { mockCategories, mockReceiptTemplates, addReceipt } from '../data/mockData';
+
+const { width } = Dimensions.get('window');
 
 /**
  * Issue Receipt Screen Component
@@ -34,6 +38,9 @@ const IssueReceiptScreen: React.FC = () => {
     template: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [createdReceipt, setCreatedReceipt] = useState<any>(null);
 
   /**
    * Handles receipt submission
@@ -67,11 +74,13 @@ const IssueReceiptScreen: React.FC = () => {
       organization: user?.organization || '',
       issuedBy: user?.fullName || '',
       issuedAt: new Date().toISOString(),
-      paymentStatus: 'completed',
-      emailStatus: 'pending',
-      smsStatus: 'pending',
+      paymentStatus: 'completed' as const,
+      emailStatus: 'pending' as const,
+      smsStatus: 'pending' as const,
       paymentMethod: 'Cash',
       template: receiptData.template || 'Standard Receipt',
+      templateId: 'standard_template',
+      qrCode: `qr_${Date.now()}`,
     };
 
     // Add receipt to mock data
@@ -79,42 +88,10 @@ const IssueReceiptScreen: React.FC = () => {
 
     // Simulate QR code generation and notifications
     setTimeout(() => {
-      Alert.alert(
-        'Receipt Issued Successfully!',
-        `Receipt ${receiptNumber} has been created.\n\nQR Code generated and notifications sent.`,
-        [
-          {
-            text: 'View Receipt',
-            onPress: () => {
-              Alert.alert(
-                'Receipt Details',
-                `Receipt Number: ${receiptNumber}\n` +
-                `Payer: ${receipt.payer}\n` +
-                `Amount: ₱${receipt.amount.toLocaleString()}\n` +
-                `Purpose: ${receipt.purpose}\n` +
-                `Category: ${receipt.category}\n` +
-                `Template: ${receipt.template}\n` +
-                `Issued By: ${receipt.issuedBy}\n` +
-                `Date: ${new Date(receipt.issuedAt).toLocaleDateString()}`,
-                [{ text: 'OK' }]
-              );
-            }
-          },
-          { text: 'OK' }
-        ]
-      );
-
-      // Reset form
-      setReceiptData({
-        payer: '',
-        amount: '',
-        purpose: '',
-        category: '',
-        template: '',
-      });
-
+      setCreatedReceipt(receipt);
+      setShowSuccessModal(true);
       setIsSubmitting(false);
-    }, 1500);
+    }, 1000);
   };
 
   /**
@@ -127,6 +104,173 @@ const IssueReceiptScreen: React.FC = () => {
       template.organization === user.organization && template.isActive
     );
   };
+
+  /**
+   * Custom Success Modal
+   */
+  const SuccessModal: React.FC = () => (
+    <Modal
+      visible={showSuccessModal}
+      transparent={true}
+      animationType="fade"
+      onRequestClose={() => setShowSuccessModal(false)}
+    >
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalContent}>
+          <View style={styles.successHeader}>
+            <View style={styles.successIcon}>
+              <Text style={styles.successIconText}>✅</Text>
+            </View>
+            <Text style={styles.successTitle}>Receipt Issued Successfully!</Text>
+            <Text style={styles.successSubtitle}>
+              Receipt {createdReceipt?.receiptNumber} has been created
+            </Text>
+          </View>
+          
+          <View style={styles.successDetails}>
+            <View style={styles.successDetailRow}>
+              <Text style={styles.successDetailLabel}>QR Code:</Text>
+              <Text style={styles.successDetailValue}>Generated ✓</Text>
+            </View>
+            
+            <View style={styles.successDetailRow}>
+              <Text style={styles.successDetailLabel}>Email:</Text>
+              <Text style={styles.successDetailValue}>Sent ✓</Text>
+            </View>
+            
+            <View style={styles.successDetailRow}>
+              <Text style={styles.successDetailLabel}>SMS:</Text>
+              <Text style={styles.successDetailValue}>Sent ✓</Text>
+            </View>
+          </View>
+          
+          <View style={styles.successButtons}>
+            <TouchableOpacity
+              style={[styles.successButton, styles.viewReceiptButton]}
+              onPress={() => {
+                setShowSuccessModal(false);
+                setShowReceiptModal(true);
+              }}
+            >
+              <Text style={styles.viewReceiptButtonText}>View Receipt</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={[styles.successButton, styles.closeButton]}
+              onPress={() => {
+                setShowSuccessModal(false);
+                // Reset form
+                setReceiptData({
+                  payer: '',
+                  amount: '',
+                  purpose: '',
+                  category: '',
+                  template: '',
+                });
+              }}
+            >
+              <Text style={styles.closeButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+
+  /**
+   * Custom Receipt Details Modal
+   */
+  const ReceiptDetailsModal: React.FC = () => (
+    <Modal
+      visible={showReceiptModal}
+      transparent={true}
+      animationType="fade"
+      onRequestClose={() => setShowReceiptModal(false)}
+    >
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalContent}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Receipt Details</Text>
+            <TouchableOpacity 
+              style={styles.modalCloseButton}
+              onPress={() => setShowReceiptModal(false)}
+            >
+              <Text style={styles.modalCloseButtonText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+          
+          {createdReceipt && (
+            <ScrollView style={styles.modalBody}>
+              <View style={styles.receiptCard}>
+                <View style={styles.receiptHeader}>
+                  <Text style={styles.receiptNumber}>{createdReceipt.receiptNumber}</Text>
+                  <View style={styles.receiptStatusBadge}>
+                    <Text style={styles.receiptStatusText}>Completed</Text>
+                  </View>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Payer</Text>
+                  <Text style={styles.detailValue}>{createdReceipt.payer}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Amount</Text>
+                  <Text style={styles.detailValueAmount}>₱{createdReceipt.amount.toLocaleString()}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Purpose</Text>
+                  <Text style={styles.detailValue}>{createdReceipt.purpose}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Category</Text>
+                  <Text style={styles.detailValue}>{createdReceipt.category}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Template</Text>
+                  <Text style={styles.detailValue}>{createdReceipt.template}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Issued By</Text>
+                  <Text style={styles.detailValue}>{createdReceipt.issuedBy}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Date</Text>
+                  <Text style={styles.detailValue}>
+                    {new Date(createdReceipt.issuedAt).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                  </Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Time</Text>
+                  <Text style={styles.detailValue}>
+                    {new Date(createdReceipt.issuedAt).toLocaleTimeString('en-US', {
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Payment Method</Text>
+                  <Text style={styles.detailValue}>{createdReceipt.paymentMethod}</Text>
+                </View>
+              </View>
+            </ScrollView>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
 
   return (
     <Layout title="Issue Receipt" showBackButton={true}>
@@ -265,6 +409,9 @@ const IssueReceiptScreen: React.FC = () => {
           </View>
         </View>
       </ScrollView>
+      
+      <SuccessModal />
+      <ReceiptDetailsModal />
     </Layout>
   );
 };
@@ -341,7 +488,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   
-  // Input field
+  // Text input
   input: {
     borderWidth: 1,
     borderColor: '#d1d5db',
@@ -458,6 +605,235 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6b7280',
     lineHeight: 18,
+  },
+
+  // Modal overlay
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+
+  // Modal content
+  modalContent: {
+    backgroundColor: 'white',
+    borderRadius: 12,
+    width: width * 0.85,
+    padding: 20,
+    alignItems: 'center',
+  },
+
+  // Success header
+  successHeader: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+
+  // Success icon
+  successIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#d1fae5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+
+  // Success icon text
+  successIconText: {
+    fontSize: 40,
+  },
+
+  // Success title
+  successTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1e3a8a',
+    marginBottom: 5,
+  },
+
+  // Success subtitle
+  successSubtitle: {
+    fontSize: 14,
+    color: '#6b7280',
+    textAlign: 'center',
+  },
+
+  // Success details
+  successDetails: {
+    width: '100%',
+    marginBottom: 20,
+  },
+
+  // Success detail row
+  successDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+
+  // Success detail label
+  successDetailLabel: {
+    fontSize: 14,
+    color: '#6b7280',
+  },
+
+  // Success detail value
+  successDetailValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1e3a8a',
+  },
+
+  // Success buttons
+  successButtons: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+  },
+
+  // Success button
+  successButton: {
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 100,
+  },
+
+  // View receipt button
+  viewReceiptButton: {
+    backgroundColor: '#1e3a8a',
+    paddingVertical: 12,
+    paddingHorizontal: 25,
+  },
+
+  // View receipt button text
+  viewReceiptButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  // Close button
+  closeButton: {
+    backgroundColor: '#d1d5db',
+    paddingVertical: 12,
+    paddingHorizontal: 25,
+  },
+
+  // Close button text
+  closeButtonText: {
+    color: '#374151',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+
+  // Modal header
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+    marginBottom: 15,
+  },
+
+  // Modal title
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#374151',
+  },
+
+  // Modal close button
+  modalCloseButton: {
+    padding: 5,
+  },
+
+  // Modal close button text
+  modalCloseButtonText: {
+    fontSize: 24,
+    color: '#6b7280',
+  },
+
+  // Modal body
+  modalBody: {
+    width: '100%',
+  },
+
+  // Receipt card
+  receiptCard: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 10,
+    padding: 15,
+    marginBottom: 15,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+
+  // Receipt header
+  receiptHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+
+  // Receipt number
+  receiptNumber: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1e3a8a',
+  },
+
+  // Receipt status badge
+  receiptStatusBadge: {
+    backgroundColor: '#d1fae5',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+  },
+
+  // Receipt status text
+  receiptStatusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#065f46',
+  },
+
+  // Detail row
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+
+  // Detail label
+  detailLabel: {
+    fontSize: 14,
+    color: '#6b7280',
+    fontWeight: '600',
+  },
+
+  // Detail value
+  detailValue: {
+    fontSize: 14,
+    color: '#374151',
+    fontWeight: '500',
+  },
+
+  // Detail value amount
+  detailValueAmount: {
+    fontSize: 14,
+    color: '#1e3a8a',
+    fontWeight: '600',
   },
 });
 

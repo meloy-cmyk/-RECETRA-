@@ -97,6 +97,9 @@ const Layout: React.FC<LayoutProps> = ({ children, title, showBackButton = false
    * Handles back button press
    */
   const handleBackPress = () => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
   };
 
   /**
